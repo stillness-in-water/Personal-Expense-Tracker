@@ -52,7 +52,7 @@ Generic interfaces above; `DatabaseWorker<T>`; `JdbcHelper.toList(ResultSet, Row
 
 | **JDBC** | `PreparedStatement` everywhere (no string-built SQL values), try-with-resources, generated keys, a JDBC batch (`CategoryDAO.saveAll`), and a real transaction with commit and rollback (`UserDAO.saveWithDefaultCategories` saves a user and their starter categories together). |
 
-| **Testing** | JUnit 5 tests for authentication, password hashing, transaction validation and calculations, budgets, the category cache under concurrent access, CSV export, input parsing and `DatabaseWorker`. |
+| **Testing** | JUnit 5 tests for authentication, password hashing, transaction validation and calculations, budgets, category caching, CSV export, input parsing and background database operations. |
 
 ## Database design
 
@@ -108,3 +108,28 @@ Personal-Expense-Tracker/
 ├── .gitignore
 ├── pom.xml
 └── README.md
+
+
+## Running the Project
+
+### Requirements
+- Java 17 or later
+- Maven
+- MySQL 8 or later
+
+### Database Setup
+1. Create the MySQL database using `database/schema.sql`.
+2. Configure the following environment variables:
+   - `DB_URL`
+   - `DB_USER`
+   - `DB_PASSWORD`
+
+### Build and Test
+```bash
+mvn clean test
+```
+
+### Run
+```bash
+mvn exec:java
+```
