@@ -108,7 +108,7 @@ Personal-Expense-Tracker/
 ├── .gitignore
 ├── pom.xml
 └── README.md
-
+```
 
 ## Running the Project
 
