@@ -1,3 +1,4 @@
+
 package com.expense.dao;
 
 import com.expense.database.DBConnection;
@@ -20,7 +21,6 @@ import java.util.Optional;
 public class TransactionDAO
         implements UserScopedRepository<Transaction, Integer> {
 
-    /** Builds an Income or an Expense depending on the stored type. */
     private static final RowMapper<Transaction> MAPPER = rs -> {
 
         int userId = rs.getInt("user_id");
@@ -29,12 +29,17 @@ public class TransactionDAO
         String description = rs.getString("description");
         LocalDate date = rs.getDate("transaction_date").toLocalDate();
 
-        Transaction transaction =
-                "INCOME".equals(rs.getString("type"))
-                        ? new Income(userId, categoryId, amount,
-                                description, date)
-                        : new Expense(userId, categoryId, amount,
-                                description, date);
+        Transaction transaction;
+
+        if ("INCOME".equals(rs.getString("type"))) {
+            transaction = new Income(
+                    userId, categoryId, amount, description, date
+            );
+        } else {
+            transaction = new Expense(
+                    userId, categoryId, amount, description, date
+            );
+        }
 
         transaction.setTransactionId(rs.getInt("transaction_id"));
 
@@ -88,6 +93,16 @@ public class TransactionDAO
     public BigDecimal getTotalByType(int userId, String type)
             throws Exception {
 
+        if (userId <= 0) {
+            throw new IllegalArgumentException("Invalid user ID.");
+        }
+
+        if (!"INCOME".equals(type) && !"EXPENSE".equals(type)) {
+            throw new IllegalArgumentException(
+                    "Type must be INCOME or EXPENSE."
+            );
+        }
+
         String sql = """
                 SELECT COALESCE(SUM(amount), 0)
                 FROM transactions
@@ -107,15 +122,29 @@ public class TransactionDAO
     }
 
     /**
-     * Total expenses in one calendar month, optionally limited to one
-     * category. Used to compare spending against a budget.
-     *
-     * @param categoryId null means all expense categories
+     * Calculates expenses for a calendar month.
+     * A null categoryId includes all expense categories.
      */
     public BigDecimal getExpenseTotal(int userId,
                                       Integer categoryId,
                                       int month,
                                       int year) throws Exception {
+
+        if (userId <= 0) {
+            throw new IllegalArgumentException("Invalid user ID.");
+        }
+
+        if (month < 1 || month > 12) {
+            throw new IllegalArgumentException("Invalid month.");
+        }
+
+        if (year < 2000 || year > 2100) {
+            throw new IllegalArgumentException("Invalid year.");
+        }
+
+        if (categoryId != null && categoryId <= 0) {
+            throw new IllegalArgumentException("Invalid category ID.");
+        }
 
         LocalDate start = LocalDate.of(year, month, 1);
         LocalDate end = start.plusMonths(1);
@@ -147,8 +176,45 @@ public class TransactionDAO
         }
     }
 
+    /**
+     * Finds a transaction only if it belongs to the specified user.
+     */
+    public Optional<Transaction> findById(Integer id, int userId)
+            throws Exception {
+
+        if (id == null || id <= 0 || userId <= 0) {
+            return Optional.empty();
+        }
+
+        String sql = """
+                SELECT * FROM transactions
+                WHERE transaction_id = ? AND user_id = ?
+                """;
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setInt(1, id);
+            ps.setInt(2, userId);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next()
+                        ? Optional.of(MAPPER.map(rs))
+                        : Optional.empty();
+            }
+        }
+    }
+
+    /**
+     * Repository-interface method.
+     * Prefer findById(id, userId) in user-facing application code.
+     */
     @Override
     public Optional<Transaction> findById(Integer id) throws Exception {
+
+        if (id == null || id <= 0) {
+            return Optional.empty();
+        }
 
         String sql = """
                 SELECT * FROM transactions
@@ -161,7 +227,6 @@ public class TransactionDAO
             ps.setInt(1, id);
 
             try (ResultSet rs = ps.executeQuery()) {
-
                 return rs.next()
                         ? Optional.of(MAPPER.map(rs))
                         : Optional.empty();
@@ -217,6 +282,10 @@ public class TransactionDAO
     @Override
     public void delete(Integer id, int userId) throws Exception {
 
+        if (id == null || id <= 0 || userId <= 0) {
+            return;
+        }
+
         String sql = """
                 DELETE FROM transactions
                 WHERE transaction_id = ? AND user_id = ?
@@ -232,10 +301,21 @@ public class TransactionDAO
         }
     }
 
+    /**
+     * Repository-interface method.
+     * Prefer delete(id, userId) in user-facing application code.
+     */
     @Override
     public void delete(Integer id) throws Exception {
 
-        String sql = "DELETE FROM transactions WHERE transaction_id = ?";
+        if (id == null || id <= 0) {
+            return;
+        }
+
+        String sql = """
+                DELETE FROM transactions
+                WHERE transaction_id = ?
+                """;
 
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
