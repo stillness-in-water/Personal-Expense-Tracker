@@ -1,3 +1,4 @@
+
 package com.expense.dao;
 
 import com.expense.database.DBConnection;
@@ -43,13 +44,27 @@ public class CategoryDAO
     }
 
     /**
-     * Inserts many categories with one JDBC batch inside a single
-     * database transaction (all rows are saved, or none are).
+     * Inserts multiple categories in one database transaction.
+     * Either all categories are saved, or none are.
      */
     public void saveAll(List<Category> categories) throws Exception {
 
+        if (categories == null) {
+            throw new IllegalArgumentException(
+                    "Category list cannot be null."
+            );
+        }
+
         if (categories.isEmpty()) {
             return;
+        }
+
+        for (Category category : categories) {
+            if (category == null) {
+                throw new IllegalArgumentException(
+                        "Category list cannot contain null entries."
+                );
+            }
         }
 
         String sql = """
@@ -61,18 +76,22 @@ public class CategoryDAO
 
             con.setAutoCommit(false);
 
-            try (PreparedStatement ps = con.prepareStatement(sql)) {
+            try {
 
-                for (Category category : categories) {
+                try (PreparedStatement ps = con.prepareStatement(sql)) {
 
-                    ps.setInt(1, category.getUserId());
-                    ps.setString(2, category.getCategoryName());
-                    ps.setString(3, category.getType());
+                    for (Category category : categories) {
 
-                    ps.addBatch();
+                        ps.setInt(1, category.getUserId());
+                        ps.setString(2, category.getCategoryName());
+                        ps.setString(3, category.getType());
+
+                        ps.addBatch();
+                    }
+
+                    ps.executeBatch();
                 }
 
-                ps.executeBatch();
                 con.commit();
 
             } catch (SQLException | RuntimeException e) {
@@ -108,10 +127,50 @@ public class CategoryDAO
         }
     }
 
+    /**
+     * Finds a category only if it belongs to the specified user.
+     */
+    public Optional<Category> findById(Integer id, int userId)
+            throws Exception {
+
+        if (id == null || id <= 0 || userId <= 0) {
+            return Optional.empty();
+        }
+
+        String sql = """
+                SELECT * FROM categories
+                WHERE category_id = ? AND user_id = ?
+                """;
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setInt(1, id);
+            ps.setInt(2, userId);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next()
+                        ? Optional.of(MAPPER.map(rs))
+                        : Optional.empty();
+            }
+        }
+    }
+
+    /**
+     * Repository-interface method.
+     * Prefer findById(id, userId) in user-facing application code.
+     */
     @Override
     public Optional<Category> findById(Integer id) throws Exception {
 
-        String sql = "SELECT * FROM categories WHERE category_id = ?";
+        if (id == null || id <= 0) {
+            return Optional.empty();
+        }
+
+        String sql = """
+                SELECT * FROM categories
+                WHERE category_id = ?
+                """;
 
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
@@ -119,7 +178,6 @@ public class CategoryDAO
             ps.setInt(1, id);
 
             try (ResultSet rs = ps.executeQuery()) {
-
                 return rs.next()
                         ? Optional.of(MAPPER.map(rs))
                         : Optional.empty();
@@ -130,7 +188,10 @@ public class CategoryDAO
     @Override
     public List<Category> findAll() throws Exception {
 
-        String sql = "SELECT * FROM categories ORDER BY category_name";
+        String sql = """
+                SELECT * FROM categories
+                ORDER BY category_name
+                """;
 
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql);
@@ -179,10 +240,17 @@ public class CategoryDAO
         }
     }
 
+    /**
+     * Repository-interface method.
+     * Prefer delete(id, userId) in user-facing application code.
+     */
     @Override
     public void delete(Integer id) throws Exception {
 
-        String sql = "DELETE FROM categories WHERE category_id = ?";
+        String sql = """
+                DELETE FROM categories
+                WHERE category_id = ?
+                """;
 
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
