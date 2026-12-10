@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS categories (
     type ENUM('INCOME', 'EXPENSE') NOT NULL,
 
     UNIQUE KEY uq_category_per_user (user_id, category_name, type),
+    UNIQUE KEY uq_category_owner (user_id, category_id),
 
     FOREIGN KEY (user_id)
         REFERENCES users(user_id)
@@ -39,8 +40,9 @@ CREATE TABLE IF NOT EXISTS transactions (
         REFERENCES users(user_id)
         ON DELETE CASCADE,
 
-    FOREIGN KEY (category_id)
-        REFERENCES categories(category_id)
+    CONSTRAINT fk_transaction_category_owner
+        FOREIGN KEY (user_id, category_id)
+        REFERENCES categories(user_id, category_id)
         ON DELETE RESTRICT
 );
 
@@ -58,7 +60,8 @@ CREATE TABLE IF NOT EXISTS budgets (
         REFERENCES users(user_id)
         ON DELETE CASCADE,
 
-    FOREIGN KEY (category_id)
-        REFERENCES categories(category_id)
+    CONSTRAINT fk_budget_category_owner
+        FOREIGN KEY (user_id, category_id)
+        REFERENCES categories(user_id, category_id)
         ON DELETE CASCADE
 );
