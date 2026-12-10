@@ -1,3 +1,4 @@
+
 package com.expense.dao;
 
 import com.expense.database.DBConnection;
@@ -71,8 +72,45 @@ public class BudgetDAO implements UserScopedRepository<Budget, Integer> {
         }
     }
 
+    /**
+     * Finds a budget only if it belongs to the specified user.
+     */
+    public Optional<Budget> findById(Integer id, int userId)
+            throws Exception {
+
+        if (id == null || id <= 0 || userId <= 0) {
+            return Optional.empty();
+        }
+
+        String sql = """
+                SELECT * FROM budgets
+                WHERE budget_id = ? AND user_id = ?
+                """;
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setInt(1, id);
+            ps.setInt(2, userId);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next()
+                        ? Optional.of(MAPPER.map(rs))
+                        : Optional.empty();
+            }
+        }
+    }
+
+    /**
+     * Repository-interface method.
+     * Prefer findById(id, userId) in user-facing application code.
+     */
     @Override
     public Optional<Budget> findById(Integer id) throws Exception {
+
+        if (id == null || id <= 0) {
+            return Optional.empty();
+        }
 
         String sql = "SELECT * FROM budgets WHERE budget_id = ?";
 
@@ -82,7 +120,6 @@ public class BudgetDAO implements UserScopedRepository<Budget, Integer> {
             ps.setInt(1, id);
 
             try (ResultSet rs = ps.executeQuery()) {
-
                 return rs.next()
                         ? Optional.of(MAPPER.map(rs))
                         : Optional.empty();
@@ -136,6 +173,10 @@ public class BudgetDAO implements UserScopedRepository<Budget, Integer> {
     @Override
     public void delete(Integer id, int userId) throws Exception {
 
+        if (id == null || id <= 0 || userId <= 0) {
+            return;
+        }
+
         String sql = """
                 DELETE FROM budgets
                 WHERE budget_id = ? AND user_id = ?
@@ -151,8 +192,16 @@ public class BudgetDAO implements UserScopedRepository<Budget, Integer> {
         }
     }
 
+    /**
+     * Repository-interface method.
+     * Avoid using this unscoped method in user-facing application code.
+     */
     @Override
     public void delete(Integer id) throws Exception {
+
+        if (id == null || id <= 0) {
+            return;
+        }
 
         String sql = "DELETE FROM budgets WHERE budget_id = ?";
 
