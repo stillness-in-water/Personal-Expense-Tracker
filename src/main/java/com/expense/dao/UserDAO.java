@@ -1,3 +1,4 @@
+
 package com.expense.dao;
 
 import com.expense.database.DBConnection;
@@ -27,6 +28,10 @@ public class UserDAO implements Repository<User, Integer> {
     @Override
     public void save(User user) throws Exception {
 
+        if (user == null) {
+            throw new IllegalArgumentException("User cannot be null.");
+        }
+
         String sql = """
                 INSERT INTO users(name, email, password_hash)
                 VALUES (?, ?, ?)
@@ -44,15 +49,33 @@ public class UserDAO implements Repository<User, Integer> {
     }
 
     /**
-     * Creates the user and their starter categories in ONE database
-     * transaction: either everything is saved, or nothing is.
+     * Creates a user and their default categories in one transaction.
+     * Either all records are saved, or none are.
      *
-     * @param defaults category templates; their user id is ignored
-     * @return the generated user id
+     * @param defaults category templates; their user IDs are ignored
+     * @return generated user ID
      */
     public int saveWithDefaultCategories(User user,
                                          List<Category> defaults)
             throws Exception {
+
+        if (user == null) {
+            throw new IllegalArgumentException("User cannot be null.");
+        }
+
+        if (defaults == null) {
+            throw new IllegalArgumentException(
+                    "Default categories cannot be null."
+            );
+        }
+
+        for (Category category : defaults) {
+            if (category == null) {
+                throw new IllegalArgumentException(
+                        "Default categories cannot contain null entries."
+                );
+            }
+        }
 
         String userSql = """
                 INSERT INTO users(name, email, password_hash)
@@ -85,7 +108,7 @@ public class UserDAO implements Repository<User, Integer> {
 
                         if (!keys.next()) {
                             throw new SQLException(
-                                    "The new user id was not returned."
+                                    "The new user ID was not returned."
                             );
                         }
 
@@ -93,19 +116,25 @@ public class UserDAO implements Repository<User, Integer> {
                     }
                 }
 
-                try (PreparedStatement ps =
-                             con.prepareStatement(categorySql)) {
+                if (!defaults.isEmpty()) {
 
-                    for (Category category : defaults) {
+                    try (PreparedStatement ps =
+                                 con.prepareStatement(categorySql)) {
 
-                        ps.setInt(1, userId);
-                        ps.setString(2, category.getCategoryName());
-                        ps.setString(3, category.getType());
+                        for (Category category : defaults) {
 
-                        ps.addBatch();
+                            ps.setInt(1, userId);
+                            ps.setString(
+                                    2,
+                                    category.getCategoryName()
+                            );
+                            ps.setString(3, category.getType());
+
+                            ps.addBatch();
+                        }
+
+                        ps.executeBatch();
                     }
-
-                    ps.executeBatch();
                 }
 
                 con.commit();
@@ -125,15 +154,24 @@ public class UserDAO implements Repository<User, Integer> {
         }
     }
 
-    /** @return the matching user, or null when the email is unknown */
+    /**
+     * Returns the matching user, or null if the email is not found.
+     */
     public User findByEmail(String email) throws Exception {
 
-        String sql = "SELECT * FROM users WHERE email = ?";
+        if (email == null || email.isBlank()) {
+            return null;
+        }
+
+        String sql = """
+                SELECT * FROM users
+                WHERE email = ?
+                """;
 
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
 
-            ps.setString(1, email);
+            ps.setString(1, email.trim());
 
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? MAPPER.map(rs) : null;
@@ -143,12 +181,19 @@ public class UserDAO implements Repository<User, Integer> {
 
     public boolean emailExists(String email) throws Exception {
 
-        String sql = "SELECT user_id FROM users WHERE email = ?";
+        if (email == null || email.isBlank()) {
+            return false;
+        }
+
+        String sql = """
+                SELECT user_id FROM users
+                WHERE email = ?
+                """;
 
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
 
-            ps.setString(1, email);
+            ps.setString(1, email.trim());
 
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();
@@ -159,7 +204,14 @@ public class UserDAO implements Repository<User, Integer> {
     @Override
     public Optional<User> findById(Integer id) throws Exception {
 
-        String sql = "SELECT * FROM users WHERE user_id = ?";
+        if (id == null || id <= 0) {
+            return Optional.empty();
+        }
+
+        String sql = """
+                SELECT * FROM users
+                WHERE user_id = ?
+                """;
 
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
@@ -167,7 +219,6 @@ public class UserDAO implements Repository<User, Integer> {
             ps.setInt(1, id);
 
             try (ResultSet rs = ps.executeQuery()) {
-
                 return rs.next()
                         ? Optional.of(MAPPER.map(rs))
                         : Optional.empty();
@@ -178,7 +229,10 @@ public class UserDAO implements Repository<User, Integer> {
     @Override
     public List<User> findAll() throws Exception {
 
-        String sql = "SELECT * FROM users ORDER BY user_id";
+        String sql = """
+                SELECT * FROM users
+                ORDER BY user_id
+                """;
 
         try (Connection con = DBConnection.getConnection();
              Statement st = con.createStatement();
@@ -191,9 +245,17 @@ public class UserDAO implements Repository<User, Integer> {
     @Override
     public void update(User user) throws Exception {
 
+        if (user == null || user.getUserId() <= 0) {
+            throw new IllegalArgumentException(
+                    "A valid user is required for updating."
+            );
+        }
+
         String sql = """
                 UPDATE users
-                SET name = ?, email = ?, password_hash = ?
+                SET name = ?,
+                    email = ?,
+                    password_hash = ?
                 WHERE user_id = ?
                 """;
 
@@ -212,12 +274,20 @@ public class UserDAO implements Repository<User, Integer> {
     @Override
     public void delete(Integer id) throws Exception {
 
-        String sql = "DELETE FROM users WHERE user_id = ?";
+        if (id == null || id <= 0) {
+            return;
+        }
+
+        String sql = """
+                DELETE FROM users
+                WHERE user_id = ?
+                """;
 
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
 
             ps.setInt(1, id);
+
             ps.executeUpdate();
         }
     }
