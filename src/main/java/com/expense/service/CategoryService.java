@@ -1,3 +1,4 @@
+
 package com.expense.service;
 
 import com.expense.dao.CategoryDAO;
@@ -58,30 +59,45 @@ public class CategoryService {
     public List<Category> getCategories(int userId, String type)
             throws Exception {
 
+        validateUserId(userId);
+
         List<Category> all = loadAll(userId);
 
         if (type == null || type.isBlank()) {
             return all;
         }
 
+        String normalizedType = type.trim().toUpperCase(Locale.ROOT);
+
+        validateType(normalizedType);
+
         return all.stream()
-                .filter(category -> type.equals(category.getType()))
+                .filter(category ->
+                        normalizedType.equals(category.getType()))
                 .toList();
     }
 
     public Map<Integer, String> getCategoryNames(int userId)
             throws Exception {
 
+        validateUserId(userId);
+
         Map<Integer, String> names = new HashMap<>();
 
         for (Category category : loadAll(userId)) {
-            names.put(category.getCategoryId(), category.getCategoryName());
+            names.put(
+                    category.getCategoryId(),
+                    category.getCategoryName()
+            );
         }
 
         return names;
     }
 
-    public synchronized void ensureDefaults(int userId) throws Exception {
+    public synchronized void ensureDefaults(int userId)
+            throws Exception {
+
+        validateUserId(userId);
 
         if (!loadAll(userId).isEmpty()) {
             return;
@@ -104,11 +120,18 @@ public class CategoryService {
     public synchronized void addCategory(Category category)
             throws Exception {
 
-        if (category == null
-                || category.getCategoryName() == null
+        if (category == null) {
+            throw new ValidationException("Category is required.");
+        }
+
+        validateUserId(category.getUserId());
+
+        if (category.getCategoryName() == null
                 || category.getCategoryName().isBlank()) {
 
-            throw new ValidationException("Category name is required.");
+            throw new ValidationException(
+                    "Category name is required."
+            );
         }
 
         String name = category.getCategoryName().trim();
@@ -119,32 +142,56 @@ public class CategoryService {
             );
         }
 
-        if (!"INCOME".equals(category.getType())
-                && !"EXPENSE".equals(category.getType())) {
+        String type = category.getType();
 
-            throw new ValidationException("Invalid category type.");
-        }
+        validateType(type);
 
         Set<String> existing = dao.findByUser(category.getUserId())
                 .stream()
-                .filter(c -> category.getType().equals(c.getType()))
-                .map(c -> c.getCategoryName().toLowerCase(Locale.ROOT))
+                .filter(c -> type.equals(c.getType()))
+                .map(c -> c.getCategoryName()
+                        .trim()
+                        .toLowerCase(Locale.ROOT))
                 .collect(Collectors.toSet());
 
         if (existing.contains(name.toLowerCase(Locale.ROOT))) {
-            throw new ValidationException("That category already exists.");
+            throw new ValidationException(
+                    "That category already exists."
+            );
         }
 
         category.setCategoryName(name);
+
         dao.save(category);
 
         cache.remove(category.getUserId());
     }
 
-    private List<Category> loadAll(int userId) throws Exception {
+    private void validateUserId(int userId)
+            throws ValidationException {
+
+        if (userId <= 0) {
+            throw new ValidationException("Invalid user.");
+        }
+    }
+
+    private void validateType(String type)
+            throws ValidationException {
+
+        if (!"INCOME".equals(type)
+                && !"EXPENSE".equals(type)) {
+
+            throw new ValidationException(
+                    "Category type must be INCOME or EXPENSE."
+            );
+        }
+    }
+
+    private List<Category> loadAll(int userId)
+            throws Exception {
 
         try {
-       
+
             return cache.computeIfAbsent(userId, id -> {
                 try {
                     return List.copyOf(dao.findByUser(id));
