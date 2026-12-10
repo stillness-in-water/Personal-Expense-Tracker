@@ -1,3 +1,4 @@
+
 package com.expense.service;
 
 import com.expense.dao.CategoryDAO;
@@ -16,7 +17,6 @@ import java.util.function.Predicate;
 
 public class TransactionService {
 
-  
     private static final BigDecimal MAX_AMOUNT =
             new BigDecimal("9999999999.99");
 
@@ -60,6 +60,10 @@ public class TransactionService {
             throw new ValidationException("Transaction is required.");
         }
 
+        if (transaction.getUserId() <= 0) {
+            throw new ValidationException("Invalid user.");
+        }
+
         requireValidAmount(transaction.getAmount(), "Amount");
 
         if (transaction.getTransactionDate() == null) {
@@ -68,7 +72,6 @@ public class TransactionService {
 
         if (transaction.getDescription() != null
                 && transaction.getDescription().length() > 255) {
-
             throw new ValidationException(
                     "Description must be 255 characters or fewer."
             );
@@ -76,6 +79,11 @@ public class TransactionService {
 
         if (transaction.getCategoryId() <= 0) {
             throw new ValidationException("Select a category.");
+        }
+
+        if (!"INCOME".equals(transaction.getType())
+                && !"EXPENSE".equals(transaction.getType())) {
+            throw new ValidationException("Invalid transaction type.");
         }
 
         Category category = categoryDAO
@@ -107,21 +115,35 @@ public class TransactionService {
             throw new ValidationException("Select a transaction first.");
         }
 
+        if (userId <= 0) {
+            throw new ValidationException("Invalid user.");
+        }
+
         dao.delete(transactionId, userId);
     }
 
     public List<Transaction> getTransactions(int userId)
             throws Exception {
-
         return dao.findByUser(userId);
     }
 
- 
     public BigDecimal calculateBalance(List<Transaction> transactions) {
+
+        if (transactions == null) {
+            throw new IllegalArgumentException(
+                    "Transaction list cannot be null."
+            );
+        }
 
         BigDecimal balance = BigDecimal.ZERO;
 
         for (Transaction transaction : transactions) {
+            if (transaction == null) {
+                throw new IllegalArgumentException(
+                        "Transaction list cannot contain null entries."
+                );
+            }
+
             balance = balance.add(transaction.calculateImpact());
         }
 
@@ -139,7 +161,6 @@ public class TransactionService {
     public BigDecimal getBalance(int userId) throws Exception {
         return getIncome(userId).subtract(getExpenses(userId));
     }
-
 
     public static <K extends Comparable<K>> Map<K, BigDecimal> sumBy(
             List<Transaction> transactions,
