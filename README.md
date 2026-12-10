@@ -70,8 +70,8 @@ Generic interfaces above; `DatabaseWorker<T>`; `JdbcHelper.toList(ResultSet, Row
 ## Project Structure
 
 ```text
+
 Personal-Expense-Tracker/
-│
 ├── src/
 │   ├── main/
 │   │   ├── java/
@@ -90,12 +90,21 @@ Personal-Expense-Tracker/
 │   └── test/
 │       └── java/
 │           └── com/expense/
-│               ├── test/
+│               ├── model/
+│               │   └── TransactionTest.java
+│               ├── service/
+│               │   ├── AuthenticationTest.java
+│               │   └── UserServiceTest.java
+│               ├── util/
+│               │   └── DatabaseWorkerTest.java
 │               └── testsupport/
+│                   ├── FakeBudgetDAO.java
+│                   ├── FakeCategoryDAO.java
+│                   ├── FakeTransactionDAO.java
+│                   └── FakeUserDAO.java
 │
 ├── database/
 │   └── schema.sql
-│
 ├── .gitignore
 ├── pom.xml
 └── README.md
