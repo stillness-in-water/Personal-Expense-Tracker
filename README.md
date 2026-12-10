@@ -71,32 +71,31 @@ Generic interfaces above; `DatabaseWorker<T>`; `JdbcHelper.toList(ResultSet, Row
 
 ```text
 Personal-Expense-Tracker/
+│
 ├── src/
 │   ├── main/
 │   │   ├── java/
-│   │   │   └── com/
-│   │   │       └── expense/
-│   │   │           ├── app/
-│   │   │           ├── dao/
-│   │   │           ├── database/
-│   │   │           ├── exception/
-│   │   │           ├── interfaces/
-│   │   │           ├── model/
-│   │   │           ├── service/
-│   │   │           ├── util/
-│   │   │           └── view/
+│   │   │   └── com/expense/
+│   │   │       ├── app/
+│   │   │       ├── dao/
+│   │   │       ├── database/
+│   │   │       ├── exception/
+│   │   │       ├── interfaces/
+│   │   │       ├── model/
+│   │   │       ├── service/
+│   │   │       ├── util/
+│   │   │       └── view/
 │   │   └── resources/
 │   │
 │   └── test/
 │       └── java/
-│           └── com/
-│               └── expense/
-│                   └── test/
-│                       ├── AuthenticationTest.java
-│                       ├── TransactionTest.java
-│                       └── UserServiceTest.java
+│           └── com/expense/
+│               ├── test/
+│               └── testsupport/
 │
 ├── database/
 │   └── schema.sql
+│
+├── .gitignore
 ├── pom.xml
 └── README.md
