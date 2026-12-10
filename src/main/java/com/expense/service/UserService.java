@@ -1,3 +1,4 @@
+
 package com.expense.service;
 
 import com.expense.dao.UserDAO;
@@ -5,12 +6,17 @@ import com.expense.exception.ValidationException;
 import com.expense.model.User;
 import com.expense.util.PasswordUtil;
 
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 public class UserService {
 
     private static final Pattern EMAIL =
             Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+
+    private static final int MAX_NAME_LENGTH = 100;
+    private static final int MAX_EMAIL_LENGTH = 150;
+    private static final int MIN_PASSWORD_LENGTH = 6;
 
     private final UserDAO userDAO;
 
@@ -30,17 +36,33 @@ public class UserService {
             throw new ValidationException("Name is required.");
         }
 
-        if (email == null || !EMAIL.matcher(email.trim()).matches()) {
+        String cleanName = name.trim();
+
+        if (cleanName.length() > MAX_NAME_LENGTH) {
+            throw new ValidationException(
+                    "Name must be 100 characters or fewer."
+            );
+        }
+
+        if (email == null || email.isBlank()) {
+            throw new ValidationException("Email is required.");
+        }
+
+        String cleanEmail = email.trim().toLowerCase(Locale.ROOT);
+
+        if (cleanEmail.length() > MAX_EMAIL_LENGTH
+                || !EMAIL.matcher(cleanEmail).matches()) {
+
             throw new ValidationException("Enter a valid email.");
         }
 
-        if (password == null || password.length() < 6) {
+        if (password == null
+                || password.length() < MIN_PASSWORD_LENGTH) {
+
             throw new ValidationException(
                     "Password must contain at least 6 characters."
             );
         }
-
-        String cleanEmail = email.trim();
 
         if (userDAO.emailExists(cleanEmail)) {
             throw new ValidationException(
@@ -49,7 +71,7 @@ public class UserService {
         }
 
         User user = new User(
-                name.trim(),
+                cleanName,
                 cleanEmail,
                 PasswordUtil.hashPassword(password)
         );
@@ -59,7 +81,6 @@ public class UserService {
                 CategoryService.defaultCategories()
         );
     }
-
 
     public User login(String email, String password) throws Exception {
 
@@ -71,18 +92,30 @@ public class UserService {
             );
         }
 
-        User user = userDAO.findByEmail(email.trim());
+        String cleanEmail = email.trim().toLowerCase(Locale.ROOT);
+
+        if (cleanEmail.length() > MAX_EMAIL_LENGTH
+                || !EMAIL.matcher(cleanEmail).matches()) {
+
+            return null;
+        }
+
+        User user = userDAO.findByEmail(cleanEmail);
 
         if (user == null
                 || !PasswordUtil.verifyPassword(
-                        password, user.getPasswordHash())) {
+                        password,
+                        user.getPasswordHash())) {
 
             return null;
         }
 
         if (PasswordUtil.needsUpgrade(user.getPasswordHash())) {
 
-            user.setPasswordHash(PasswordUtil.hashPassword(password));
+            user.setPasswordHash(
+                    PasswordUtil.hashPassword(password)
+            );
+
             userDAO.update(user);
         }
 
